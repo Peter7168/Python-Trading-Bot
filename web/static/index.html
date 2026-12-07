@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trading Desk</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23212A3B'/%3E%3Cpath d='M6 21l6-6 5 4 9-10' stroke='%2343C59E' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 22l6.5-6.5 5 4L27 9" /></svg>
+      <span>Trading Desk</span>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" id="tab-trade" aria-controls="view-trade" aria-selected="true" data-view="trade">Trade</button>
+      <button role="tab" id="tab-performance" aria-controls="view-performance" aria-selected="false" data-view="performance">Performance</button>
+    </nav>
+    <div class="status" id="status" data-state="idle" aria-live="polite">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="status-text">Not running</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- Trade view: choose a strategy, start the bot, watch scored signals -->
+    <section id="view-trade" class="view trade-view" role="tabpanel" aria-labelledby="tab-trade">
+      <form class="setup" id="setup" autocomplete="off">
+        <fieldset>
+          <legend>Strategy</legend>
+          <div class="strategy-list" id="strategy-list"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Market</legend>
+          <div class="segmented" role="radiogroup" aria-label="Connection">
+            <label><input type="radio" name="broker" value="paper" checked><span>Paper trading</span></label>
+            <label><input type="radio" name="broker" value="mt5"><span>MetaTrader 5</span></label>
+          </div>
+          <p class="hint" id="broker-hint"></p>
+          <div class="fields">
+            <label class="field"><span>Symbol</span><input id="symbol" name="symbol" required spellcheck="false"></label>
+            <label class="field"><span>Timeframe</span><select id="timeframe" name="timeframe"></select></label>
+            <label class="field"><span>Lot size</span><input id="volume" name="volume" type="number" min="0.01" step="0.01" required></label>
+            <label class="field"><span>Trailing stop (pips)</span><input id="trailing" name="trailing" type="number" min="0" step="1" required></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="ai-settings">
+          <legend>AI filter</legend>
+          <label class="switch">
+            <input type="checkbox" id="ai-enabled" checked>
+            <span class="track" aria-hidden="true"></span>
+            <span>Score every signal before placing it</span>
+          </label>
+          <div class="threshold" id="threshold-row">
+            <div class="threshold-head">
+              <label for="min-score">Minimum score</label>
+              <output id="min-score-value" for="min-score">55</output>
+            </div>
+            <input type="range" id="min-score" min="0" max="100" step="1" value="55">
+            <p class="hint" id="threshold-hint">Signals scoring below 55 are skipped.</p>
+          </div>
+          <p class="hint model-note" id="model-note"></p>
+        </fieldset>
+
+        <div class="actions">
+          <button type="submit" class="primary" id="start-btn">Start trading</button>
+          <p class="error" id="start-error" role="alert"></p>
+        </div>
+      </form>
+
+      <div class="live">
+        <dl class="account" id="account">
+          <div><dt>Balance</dt><dd id="acc-balance">&ndash;</dd></div>
+          <div><dt>Equity</dt><dd id="acc-equity">&ndash;</dd></div>
+          <div><dt>Open P&amp;L</dt><dd id="acc-profit">&ndash;</dd></div>
+          <div><dt>Signals</dt><dd id="acc-signals">0</dd></div>
+          <div><dt>Taken</dt><dd id="acc-taken">0</dd></div>
+          <div><dt>Skipped by AI</dt><dd id="acc-skipped">0</dd></div>
+        </dl>
+
+        <section class="panel feed-panel" aria-labelledby="feed-title">
+          <div class="panel-head">
+            <h2 id="feed-title">Signals</h2>
+            <p class="sub">Scored as each candle closes. The notch marks your minimum score.</p>
+          </div>
+          <ol class="feed" id="feed"></ol>
+          <div class="empty" id="feed-empty">
+            <svg viewBox="0 0 120 40" aria-hidden="true"><path d="M2 30 L20 22 L34 26 L52 12 L68 18 L86 6 L102 14 L118 8" /></svg>
+            <p>No signals yet.</p>
+            <p class="sub">Pick a strategy and start trading. Each new signal shows up here with its AI score.</p>
+          </div>
+        </section>
+
+        <div class="live-bottom">
+          <section class="panel" aria-labelledby="positions-title">
+            <div class="panel-head"><h2 id="positions-title">Open positions</h2></div>
+            <div class="table-wrap">
+              <table class="data" id="positions">
+                <thead><tr><th>Ticket</th><th>Side</th><th class="num">Lots</th><th class="num">Open</th><th class="num">Stop</th><th class="num">Target</th><th class="num">P&amp;L</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <p class="empty-line" id="positions-empty">No open positions.</p>
+          </section>
+          <section class="panel" aria-labelledby="log-title">
+            <div class="panel-head"><h2 id="log-title">Activity</h2></div>
+            <ol class="log" id="log"></ol>
+            <p class="empty-line" id="log-empty">Bot activity will appear here.</p>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- Performance view: P&L, trades per day, strategy comparison -->
+    <section id="view-performance" class="view perf-view" role="tabpanel" aria-labelledby="tab-performance" hidden>
+      <div class="perf-head">
+        <div>
+          <label class="strategy-select">
+            <span class="visually-hidden">Strategy</span>
+            <select id="perf-strategy"></select>
+          </label>
+          <p class="sample-note">Sample data. Real results will show here once your MT5 trade history is connected.</p>
+        </div>
+        <div class="segmented period" id="period" role="radiogroup" aria-label="Period"></div>
+      </div>
+
+      <div class="kpis" id="kpis"></div>
+
+      <section class="panel" aria-labelledby="equity-title">
+        <div class="panel-head">
+          <h2 id="equity-title">Equity</h2>
+          <p class="sub" id="equity-sub"></p>
+        </div>
+        <div class="chart tall" id="equity-chart"></div>
+      </section>
+
+      <div class="perf-grid">
+        <section class="panel" aria-labelledby="trades-title">
+          <div class="panel-head">
+            <h2 id="trades-title">Trades per day</h2>
+            <p class="sub">Wins above the line, losses below. Up to the last 60 trading days.</p>
+          </div>
+          <div class="chart" id="trades-chart"></div>
+        </section>
+        <section class="panel" aria-labelledby="monthly-title">
+          <div class="panel-head"><h2 id="monthly-title">Monthly P&amp;L</h2></div>
+          <div class="months" id="monthly"></div>
+        </section>
+      </div>
+
+      <section class="panel" aria-labelledby="compare-title">
+        <div class="panel-head">
+          <h2 id="compare-title">Strategy comparison</h2>
+          <p class="sub">Return over the period for each strategy, from the same starting balance.</p>
+        </div>
+        <div class="chart tall" id="compare-chart"></div>
+        <div class="table-wrap">
+          <table class="data compare" id="compare-table">
+            <thead><tr><th>Strategy</th><th class="num">Return</th><th class="num">Win rate</th><th class="num">Profit factor</th><th class="num">Max drawdown</th><th class="num">Trades per day</th><th class="num">Sharpe</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <div class="tooltip" id="tooltip" role="status" hidden></div>
+  <script src="/static/charts.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

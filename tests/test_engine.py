@@ -88,3 +88,8 @@ def test_status_is_serializable():
     engine, _ = make_engine(bias=2.0)
     engine.run_once()
     json.dumps(engine.status())
+
+
+def test_trailing_stop_ignores_moves_smaller_than_min_step():
+    assert trailing_stop_update(position(BUY, 1.0, 1.5, 1.105), 10, 0.01, min_step=0.01) is None
+    assert trailing_stop_update(position(BUY, 1.0, 1.5, 1.12), 10, 0.01, min_step=0.01) is not None

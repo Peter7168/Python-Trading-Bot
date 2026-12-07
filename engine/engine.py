@@ -111,12 +111,13 @@ class TradingEngine:
             if order["ok"]:
                 self.stats["orders"] += 1
             score_text = f" (AI {result.score:.0f})" if result else ""
+            side = "Buy" if signal.is_buy else "Sell"
+            kind = f"{side} stop" if signal.order_type.endswith("_STOP") else f"Market {side.lower()}"
             self.log("order" if order["ok"] else "error",
-                     f"{signal.direction} {signal.order_type.replace('_', ' ').lower()} at {signal.entry:.5g}"
-                     f"{score_text}: {order['message']}")
+                     f"{kind} at {signal.entry:.5g}{score_text}: {order['message']}")
         else:
             self.stats["rejected"] += 1
-            self.log("signal", f"Skipped {signal.direction} signal, AI score {result.score:.0f} is below "
+            self.log("signal", f"Skipped {signal.direction.lower()} signal, AI score {result.score:.0f} is below "
                                f"{self.min_score:.0f}")
         with self._lock:
             self.signals.appendleft(record)
@@ -124,7 +125,7 @@ class TradingEngine:
 
     def manage_positions(self):
         for position in self.broker.get_positions(self.symbol):
-            update = trailing_stop_update(position, self.trailing_stop_pips, self.pip_size)
+            update = trailing_stop_update(position, self.trailing_stop_pips, self.pip_size, min_step=self.pip_size)
             if update:
                 if self.broker.modify_position(position, *update):
                     self.log("info", f"Trailed stop on #{position.ticket} to {update[0]:.5g}")
