@@ -22,13 +22,9 @@ def start_mt5(username, password, server, path):
             print("Trading Bot Logged in and Ready to Go!")
             return True
         else:
-            print("Login Fail")
-            quit()
-            return PermissionError
+            raise PermissionError(f"MT5 login failed: {MetaTrader5.last_error()}")
     else:
-        print("MT5 Initialization Failed")
-        quit()
-        return ConnectionAbortedError
+        raise ConnectionError(f"MT5 initialization failed: {MetaTrader5.last_error()}")
 
 
 # Function to initialize a symbol on MT5
@@ -46,11 +42,11 @@ def initialize_symbols(symbol_array):
         if provided_symbol in symbol_names:
             # If it exists, enable
             if MetaTrader5.symbol_select(provided_symbol, True):
-                print(f"Sybmol {provided_symbol} enabled")
+                print(f"Symbol {provided_symbol} enabled")
             else:
-                return ValueError
+                raise ValueError(f"Could not enable symbol {provided_symbol}: {MetaTrader5.last_error()}")
         else:
-            return SyntaxError
+            raise ValueError(f"Symbol {provided_symbol} is not available on this MT5 server")
 
     # Return true when all symbols enabled
     return True

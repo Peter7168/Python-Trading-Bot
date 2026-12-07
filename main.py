@@ -5,20 +5,29 @@ import strategy
 import time
 
 
+REQUIRED_SETTINGS = ["symbols", "timeframe", "pip_size"]
+
+
 # Function to import settings from settings.json
 def get_project_settings(importFilepath):
     # Test the filepath to sure it exists
-    if os.path.exists(importFilepath):
-        # Open the file
-        f = open(importFilepath, "r")
-        # Get the information from file
+    if not os.path.exists(importFilepath):
+        raise FileNotFoundError(f"Settings file not found: {importFilepath}")
+    with open(importFilepath, "r") as f:
         project_settings = json.load(f)
-        # Close the file
-        f.close()
-        # Return project settings to program
-        return project_settings
-    else:
-        return ImportError
+    validate_settings(project_settings)
+    return project_settings
+
+
+# Function to check settings contain everything the bot needs
+def validate_settings(project_settings):
+    missing = [key for key in REQUIRED_SETTINGS if key not in project_settings]
+    if missing:
+        raise ValueError(f"settings.json is missing: {', '.join(missing)}")
+    if not isinstance(project_settings["symbols"], list) or not project_settings["symbols"]:
+        raise ValueError("settings.json 'symbols' must be a non-empty list")
+    if project_settings["pip_size"] <= 0:
+        raise ValueError("settings.json 'pip_size' must be greater than 0")
 
 
 # Function to get MT5 login details. Environment variables take priority over settings.json so that
@@ -40,6 +49,8 @@ if __name__ == '__main__':
     project_settings = get_project_settings(import_filepath)
     # Start MT5
     credentials = get_credentials(project_settings)
+    if not credentials["username"] or not credentials["password"]:
+        raise SystemExit("Set MT5_LOGIN and MT5_PASSWORD (see README) before starting the bot")
     mt5_interface.start_mt5(username=credentials["username"], password=credentials["password"],
                             server=credentials["server"], path=credentials["path"])
     # Initialize symbols
