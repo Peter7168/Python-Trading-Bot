@@ -22,3 +22,14 @@ set MT5_PATH=C:\Program Files\MetaTrader 5\terminal64.exe   (optional)
 ```
 
 If a variable is not set, the matching value in `settings.json` is used instead. Do not put a real password in `settings.json`.
+
+Lot size (`volume`) and trailing stop distance (`trailing_stop_pips`) are set in `settings.json`.
+
+**Tests**
+
+```
+pip install -r requirements.txt
+python -m pytest tests
+```
+
+The tests use a fake MetaTrader5 module, so they run without the MT5 terminal (and on macOS/Linux).
