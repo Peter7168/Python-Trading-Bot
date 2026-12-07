@@ -1,5 +1,7 @@
 # Python Trading Bot
 
+[![Tests and Windows build](https://github.com/Peter7168/Python-Trading-Bot/actions/workflows/build.yml/badge.svg)](https://github.com/Peter7168/Python-Trading-Bot/actions/workflows/build.yml)
+
 An automated forex trading bot for **MetaTrader 5**, with an **AI trade scorer** that rates every signal before it's placed and a **web trading desk** where you pick a strategy, start the bot and review performance.
 
 ![Trade view: strategy picker, AI filter and live AI-scored signals](docs/trade.png)
@@ -18,7 +20,11 @@ An automated forex trading bot for **MetaTrader 5**, with an **AI trade scorer**
 
 > The performance dashboard currently shows **sample data** (`web/demo_data.py`), clearly labelled in the UI, until your MT5 trade history is wired in.
 
-## Quick start
+## Download the demo (Windows)
+
+Get **TradingDesk.exe** from the [latest release](https://github.com/Peter7168/Python-Trading-Bot/releases/latest) and double-click it. No Python or install is needed. Your browser opens the app; choose **Paper trading** and press **Start trading**. Because the exe isn't code-signed, Windows may warn you first: click **More info**, then **Run anyway**.
+
+## Quick start (from source)
 
 ```bash
 pip install -r requirements.txt
@@ -39,7 +45,7 @@ set MT5_PATH=C:\Program Files\MetaTrader 5\terminal64.exe   (optional)
 python dashboard.py
 ```
 
-Then pick **MetaTrader 5** in the trade view. Try a demo account first.
+Then pick **MetaTrader 5** in the trade view. You can also leave the variables unset and type your account number, password and server into the trade view; the password is used for that session only and never saved. Try a demo account first.
 
 ### Running without the UI
 
@@ -116,7 +122,9 @@ Leave `username` and `password` empty and use the environment variables above.
 ## Project layout
 
 ```
-dashboard.py          Start the web UI
+dashboard.py          Start the web UI (what TradingDesk.exe runs)
+paths.py              Bundled vs user-editable file locations (source and exe)
+packaging/            PyInstaller spec, icon and release notes
 main.py               Command-line bot
 config.py             Settings and credentials
 mt5_interface.py      MetaTrader 5 calls
@@ -127,6 +135,15 @@ ai/                   Features, scoring model, training CLI, starting weights
 engine/               Trading loop, MT5 and paper brokers, trailing stop
 web/                  Flask API, sample dashboard data, UI (HTML, CSS, SVG charts)
 tests/                Unit tests (run without MT5)
+```
+
+## Building the exe
+
+GitHub Actions (`.github/workflows/build.yml`) runs the tests on every push. It then builds `TradingDesk.exe` on Windows with PyInstaller and smoke-tests it: it starts the exe, loads the UI, and runs a paper bot. Pushing a `v*` tag attaches the exe to a GitHub release. To build locally on Windows:
+
+```bat
+pip install -r requirements.txt pyinstaller
+pyinstaller --noconfirm --clean packaging/TradingDesk.spec
 ```
 
 ## Tests

@@ -1,0 +1,76 @@
+name: Tests and Windows build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed to attach TradingDesk.exe to a release on version tags
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pandas numpy flask pytest
+      - run: python -m pytest -q tests
+
+  windows-exe:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install pandas numpy flask pytest pyinstaller
+      - name: Install MetaTrader5 package
+        continue-on-error: true   # the app still works in paper mode without it
+        run: pip install MetaTrader5
+      - name: Run tests on Windows
+        run: python -m pytest -q tests
+      - name: Build TradingDesk.exe
+        run: pyinstaller --noconfirm --clean packaging/TradingDesk.spec
+      - name: Smoke test the exe
+        shell: pwsh
+        run: |
+          $app = Start-Process -FilePath dist\TradingDesk.exe -ArgumentList "--no-browser", "--port", "8765" -PassThru
+          $ready = $false
+          for ($i = 0; $i -lt 45; $i++) {
+            Start-Sleep -Seconds 2
+            try { $config = Invoke-RestMethod http://127.0.0.1:8765/api/config; $ready = $true; break } catch {}
+          }
+          if (-not $ready) { Stop-Process $app -Force; throw "TradingDesk.exe did not start" }
+          Write-Host "Strategies:" ($config.strategies | ForEach-Object name)
+          $page = Invoke-WebRequest http://127.0.0.1:8765/ -UseBasicParsing
+          if ($page.Content -notmatch "Trading Desk") { throw "The UI did not load" }
+          $body = '{"broker": "paper", "strategy": "two_candle"}'
+          $status = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8765/api/bot/start -ContentType "application/json" -Body $body
+          if (-not $status.running) { throw "The paper trading bot did not start" }
+          Start-Sleep -Seconds 3
+          $status = Invoke-RestMethod http://127.0.0.1:8765/api/bot/status
+          Write-Host "Paper account balance:" $status.account.balance "candles:" $status.candles.Count
+          if ($status.candles.Count -lt 10) { throw "No market data from the paper broker" }
+          Invoke-RestMethod -Method Post http://127.0.0.1:8765/api/bot/stop | Out-Null
+          $dashboard = Invoke-RestMethod "http://127.0.0.1:8765/api/dashboard?period=1Y"
+          if ($dashboard.comparison.Count -lt 4) { throw "Dashboard data missing" }
+          Stop-Process $app -Force
+          Write-Host "Smoke test passed"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TradingDesk-windows
+          path: dist/TradingDesk.exe
+      - name: Attach TradingDesk.exe to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Trading Desk ${{ github.ref_name }}
+          body_path: packaging/RELEASE_NOTES.md
+          files: dist/TradingDesk.exe
