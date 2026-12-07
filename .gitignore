@@ -4,3 +4,5 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+# Locally trained AI model (train with python -m ai.train)
+ai/model.json

@@ -1,0 +1,47 @@
+{
+  "features": [
+    "trend",
+    "momentum",
+    "rsi_room",
+    "volatility",
+    "reward_risk",
+    "stop_atr",
+    "candle_push",
+    "range_position"
+  ],
+  "weights": [
+    0.35,
+    0.15,
+    0.25,
+    -0.2,
+    0.1,
+    -0.15,
+    0.1,
+    0.0
+  ],
+  "bias": -0.1,
+  "means": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "stds": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+  ],
+  "info": {
+    "source": "default",
+    "note": "Hand-set starting weights. Run python -m ai.train to fit a model to your own data."
+  }
+}
