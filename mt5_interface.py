@@ -56,6 +56,19 @@ def initialize_symbols(symbol_array):
     return True
 
 
+# Function to get how many decimal places a symbol is priced in (e.g. 3 for USDJPY, 5 for EURUSD)
+def get_symbol_digits(symbol):
+    info = MetaTrader5.symbol_info(symbol)
+    if info is None:
+        raise ValueError(f"Unknown symbol: {symbol}")
+    return info.digits
+
+
+# Function to check whether an order_send result was successful
+def order_succeeded(order_result):
+    return order_result is not None and order_result.retcode == MetaTrader5.TRADE_RETCODE_DONE
+
+
 # Function to place a trade on MT5
 def place_order(order_type, symbol, volume, price, stop_loss, take_profit, comment):
     # If order type SELL_STOP
@@ -63,15 +76,17 @@ def place_order(order_type, symbol, volume, price, stop_loss, take_profit, comme
         order_type = MetaTrader5.ORDER_TYPE_SELL_STOP
     elif order_type == "BUY_STOP":
         order_type = MetaTrader5.ORDER_TYPE_BUY_STOP
+    # Round prices to the number of digits the symbol uses
+    digits = get_symbol_digits(symbol)
     # Create the request
     request = {
         "action": MetaTrader5.TRADE_ACTION_PENDING,
         "symbol": symbol,
         "volume": volume,
         "type": order_type,
-        "price": round(price, 3),
-        "sl": round(stop_loss, 3),
-        "tp": round(take_profit, 3),
+        "price": round(price, digits),
+        "sl": round(stop_loss, digits),
+        "tp": round(take_profit, digits),
         "type_filling": MetaTrader5.ORDER_FILLING_RETURN,
         "type_time": MetaTrader5.ORDER_TIME_GTC,
         "comment": comment
@@ -79,10 +94,10 @@ def place_order(order_type, symbol, volume, price, stop_loss, take_profit, comme
     # Send the order to MT5
     order_result = MetaTrader5.order_send(request)
     # Notify based on return outcomes
-    if order_result[0] == 10009:
+    if order_succeeded(order_result):
         print(f"Order for {symbol} successful")
     else:
-        print(f"Error placing order. ErrorCode {order_result[0]}, Error Details: {order_result}")
+        print(f"Error placing order. Details: {order_result}, last error: {MetaTrader5.last_error()}")
     return order_result
 
 
@@ -101,20 +116,18 @@ def cancel_order(order_number):
 
 # Function to modify an open position
 def modify_position(order_number, symbol, new_stop_loss, new_take_profit):
+    digits = get_symbol_digits(symbol)
     # Create the request
     request = {
         "action": MetaTrader5.TRADE_ACTION_SLTP,
         "symbol": symbol,
-        "sl": new_stop_loss,
-        "tp": new_take_profit,
+        "sl": round(new_stop_loss, digits),
+        "tp": round(new_take_profit, digits),
         "position": order_number
     }
     # Send order to MT5
     order_result = MetaTrader5.order_send(request)
-    if order_result[0] == 10009:
-        return True
-    else:
-        return False
+    return order_succeeded(order_result)
 
 
 # Function to convert a timeframe string in MetaTrader 5 friendly format
