@@ -1,6 +1,5 @@
 """Flask server for the trading desk UI: pick a strategy, start/stop the bot, watch AI-scored signals,
 and review performance."""
-import os
 import threading
 
 from flask import Flask, jsonify, request, send_from_directory
@@ -13,7 +12,9 @@ from engine.brokers import TIMEFRAME_SECONDS
 from strategies import STRATEGIES, get_strategy, list_strategies
 from web.demo_data import build_dashboard, PERIODS
 
-STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
+import paths
+
+STATIC = paths.resource("web", "static")
 
 
 class NumpyJSONProvider(DefaultJSONProvider):
@@ -100,10 +101,21 @@ def create_app(settings_path=config.SETTINGS_PATH, paper_broker_factory=None):
                 if not mt5_package_available():
                     raise BadRequest("The MetaTrader5 package isn't installed. It only runs on Windows: "
                                      "pip install MetaTrader5, or use paper trading.")
-                try:
-                    broker = MT5Broker.from_environment(current)
-                except RuntimeError as exc:
-                    raise BadRequest(str(exc))
+                login = str(body.get("mt5_login") or "").strip()
+                password = str(body.get("mt5_password") or "")
+                if login or password:
+                    # Typed into the UI for this run only; never written to disk
+                    if not (login.isdigit() and password):
+                        raise BadRequest("Enter your MT5 account number and password, or leave both empty to use "
+                                         "MT5_LOGIN and MT5_PASSWORD")
+                    credentials = config.get_credentials(current)
+                    broker = MT5Broker(login, password, str(body.get("mt5_server") or credentials["server"]).strip(),
+                                       credentials["path"])
+                else:
+                    try:
+                        broker = MT5Broker.from_environment(current)
+                    except RuntimeError as exc:
+                        raise BadRequest(str(exc) + ", or enter your account in the MetaTrader 5 fields")
             elif broker_name == "paper":
                 broker = make_paper_broker(timeframe)
             else:

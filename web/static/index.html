@@ -42,6 +42,11 @@
             <label><input type="radio" name="broker" value="mt5"><span>MetaTrader 5</span></label>
           </div>
           <p class="hint" id="broker-hint"></p>
+          <div class="fields" id="mt5-fields" hidden>
+            <label class="field"><span>Account number</span><input id="mt5-login" inputmode="numeric" autocomplete="username" spellcheck="false"></label>
+            <label class="field"><span>Password</span><input id="mt5-password" type="password" autocomplete="current-password"></label>
+            <label class="field wide"><span>Server</span><input id="mt5-server" spellcheck="false" placeholder="MetaQuotes-Demo"></label>
+          </div>
           <div class="fields">
             <label class="field"><span>Symbol</span><input id="symbol" name="symbol" required spellcheck="false"></label>
             <label class="field"><span>Timeframe</span><select id="timeframe" name="timeframe"></select></label>

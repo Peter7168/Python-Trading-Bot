@@ -90,6 +90,7 @@
         symbol: $("symbol").value, timeframe: $("timeframe").value, volume: $("volume").value,
         trailing: $("trailing").value, maxPositions: $("max-positions").value, lossLimit: $("loss-limit").value,
         aiEnabled: $("ai-enabled").checked, minScore: $("min-score").value,
+        mt5Login: $("mt5-login").value, mt5Server: $("mt5-server").value,   // never the password
       }));
     } catch (_) { /* storage unavailable: nothing to remember */ }
   }
@@ -104,6 +105,7 @@
     set("symbol", saved.symbol); set("timeframe", saved.timeframe); set("volume", saved.volume);
     set("trailing", saved.trailing); set("max-positions", saved.maxPositions); set("loss-limit", saved.lossLimit);
     set("min-score", saved.minScore);
+    set("mt5-login", saved.mt5Login); set("mt5-server", saved.mt5Server);
     if (typeof saved.aiEnabled === "boolean") $("ai-enabled").checked = saved.aiEnabled;
   }
 
@@ -124,9 +126,11 @@
     let hint;
     if (broker === "paper") hint = "Simulated prices, no account needed. A candle closes every few seconds so you can watch the bot work.";
     else if (!mt5.package_installed) hint = "The MetaTrader5 package isn't installed here. It only runs on Windows with the MT5 terminal.";
-    else if (!mt5.credentials_set) hint = "Set MT5_LOGIN and MT5_PASSWORD before starting. See the README.";
-    else hint = `Logs in to ${mt5.server || "your MT5 server"} with the account in MT5_LOGIN. Real orders will be placed.`;
+    else if (mt5.credentials_set) hint = "Leave the account fields empty to use MT5_LOGIN and MT5_PASSWORD. Real orders will be placed, so start on a demo account.";
+    else hint = "The MT5 terminal must be installed and open. Your password is only used for this session and is never saved. Start on a demo account.";
     $("broker-hint").textContent = hint;
+    $("mt5-fields").hidden = broker !== "mt5" || !mt5.package_installed;
+    if (!$("mt5-server").value && mt5.server) $("mt5-server").value = mt5.server;
   }
 
   document.querySelectorAll("input[name=broker]").forEach(r => r.addEventListener("change", updateBrokerHint));
@@ -166,6 +170,9 @@
           trailing_stop_pips: Number($("trailing").value),
           max_open_positions: Number($("max-positions").value),
           daily_loss_limit_pct: Number($("loss-limit").value),
+          mt5_login: $("mt5-login").value.trim(),
+          mt5_password: $("mt5-password").value,
+          mt5_server: $("mt5-server").value.trim(),
           ai_enabled: $("ai-enabled").checked,
           min_score: Number($("min-score").value),
         } }));

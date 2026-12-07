@@ -54,3 +54,22 @@ def test_mt5_without_package_gives_clear_error(client, monkeypatch):
     monkeypatch.setattr("web.app.mt5_package_available", lambda: False)
     response = client.post("/api/bot/start", json={"broker": "mt5"})
     assert response.status_code == 400 and "MetaTrader5" in response.get_json()["error"]
+
+
+def test_mt5_login_from_ui_is_validated(client):
+    response = client.post("/api/bot/start", json={"broker": "mt5", "mt5_login": "abc", "mt5_password": "x"})
+    assert response.status_code == 400 and "account number" in response.get_json()["error"]
+
+
+def test_mt5_login_from_ui_is_used(client, monkeypatch):
+    seen = {}
+
+    def fake_connect(self, symbols):
+        seen.update(login=self.login, server=self.server)
+        raise ConnectionError("terminal not running")
+
+    monkeypatch.setattr("engine.brokers.MT5Broker.connect", fake_connect)
+    response = client.post("/api/bot/start", json={"broker": "mt5", "mt5_login": "123456", "mt5_password": "pw",
+                                                   "mt5_server": "Broker-Demo"})
+    assert response.status_code == 400 and "terminal not running" in response.get_json()["error"]
+    assert seen == {"login": "123456", "server": "Broker-Demo"}

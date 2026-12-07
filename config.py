@@ -1,9 +1,12 @@
 """Loading and checking settings.json, and reading MT5 credentials from the environment."""
 import json
 import os
+import shutil
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
-SETTINGS_PATH = os.path.join(ROOT, "settings.json")
+import paths
+
+# Next to the .exe when packaged (copied there from the bundled defaults on first run), else the repo root
+SETTINGS_PATH = paths.user_file("settings.json")
 REQUIRED_SETTINGS = ["symbols", "timeframe", "pip_size"]
 DEFAULTS = {
     "strategy": "two_candle",
@@ -18,6 +21,8 @@ DEFAULTS = {
 
 # Function to import settings from settings.json
 def get_project_settings(importFilepath=SETTINGS_PATH):
+    if paths.FROZEN and importFilepath == SETTINGS_PATH and not os.path.exists(importFilepath):
+        shutil.copyfile(paths.resource("settings.json"), importFilepath)
     if not os.path.exists(importFilepath):
         raise FileNotFoundError(f"Settings file not found: {importFilepath}")
     with open(importFilepath, "r") as f:

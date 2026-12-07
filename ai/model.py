@@ -16,9 +16,10 @@ import numpy
 
 from ai.features import FEATURE_NAMES, FEATURE_LABELS, CANDLES_NEEDED, compute_features, to_vector
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_MODEL_PATH = os.path.join(HERE, "default_model.json")
-TRAINED_MODEL_PATH = os.path.join(HERE, "model.json")
+import paths
+
+DEFAULT_MODEL_PATH = paths.resource("ai", "default_model.json")
+TRAINED_MODEL_PATH = paths.user_file("ai", "model.json")
 
 
 @dataclass
@@ -103,6 +104,7 @@ class TradeScorer:
         }
 
     def save(self, path=TRAINED_MODEL_PATH):
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         self.info.setdefault("saved_at", datetime.now(timezone.utc).isoformat(timespec="seconds"))
         with open(path, "w") as f:
             json.dump(self.to_dict(), f, indent=2)
