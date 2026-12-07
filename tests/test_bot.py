@@ -9,25 +9,7 @@ import numpy
 import pandas
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-
-# ---- Fake MetaTrader5 module -------------------------------------------------
-fake_mt5 = types.ModuleType("MetaTrader5")
-fake_mt5.POSITION_TYPE_BUY = 0
-fake_mt5.POSITION_TYPE_SELL = 1
-fake_mt5.ORDER_TYPE_BUY_STOP = 4
-fake_mt5.ORDER_TYPE_SELL_STOP = 5
-fake_mt5.TRADE_ACTION_PENDING = 5
-fake_mt5.TRADE_ACTION_REMOVE = 8
-fake_mt5.TRADE_ACTION_SLTP = 6
-fake_mt5.ORDER_FILLING_RETURN = 2
-fake_mt5.ORDER_TIME_GTC = 0
-fake_mt5.TRADE_RETCODE_DONE = 10009
-for _name in ["M1", "M5", "M15", "M30", "H1", "H4", "D1"]:
-    setattr(fake_mt5, "TIMEFRAME_" + _name, _name)
-fake_mt5.last_error = lambda: (0, "fake")
-sys.modules["MetaTrader5"] = fake_mt5
+fake_mt5 = sys.modules["MetaTrader5"]
 
 import main  # noqa: E402
 import mt5_interface  # noqa: E402
