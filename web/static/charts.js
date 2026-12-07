@@ -181,5 +181,81 @@
     });
   }
 
-  window.Charts = { line, bars };
+  /* Candlesticks with horizontal price lines.
+     options: { candles: [{time, open, high, low, close}], lines: [{price, color, label, dashed}], digits } */
+  function candles(container, options) {
+    observe(container, () => {
+      const data = options.candles || [];
+      const lines = options.lines || [];
+      const fmt = v => Number(v).toFixed(options.digits ?? 3);
+      const { svg, inner } = frame(container, { top: 10, right: 92, bottom: 28, left: 8 });
+      if (!data.length) return;
+      const values = data.flatMap(c => [c.high, c.low]).concat(lines.map(l => l.price));
+      let min = Math.min(...values), max = Math.max(...values);
+      const pad = (max - min) * 0.06 || 1;
+      const ticks = niceTicks(min - pad, max + pad, 5);
+      min = Math.min(ticks[0], min - pad); max = Math.max(ticks[ticks.length - 1], max + pad);
+      const y = v => inner.y + inner.h - (v - min) / (max - min) * inner.h;
+      const slot = inner.w / data.length;
+      const x = i => inner.x + slot * i + slot / 2;
+      const body = Math.max(1.5, Math.min(10, slot * 0.64));
+
+      const grid = el("g", { class: "grid" }, svg);
+      const axis = el("g", { class: "axis" }, svg);
+      ticks.filter(t => t >= min && t <= max).forEach(t => {
+        el("line", { x1: inner.x, x2: inner.x + inner.w, y1: y(t), y2: y(t) }, grid);
+        el("text", { x: inner.x + inner.w + 8, y: y(t) + 4 }, axis).textContent = fmt(t);
+      });
+      const timeLabel = (t, long) => new Date(t * 1000).toLocaleString([], long
+        ? { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }
+        : { hour: "2-digit", minute: "2-digit", hour12: false });
+      xLabels(axis, inner, data.map(c => c.time), x, t => timeLabel(t));
+
+      data.forEach((c, i) => {
+        const up = c.close >= c.open;
+        const color = up ? "var(--gain)" : "var(--loss)";
+        el("line", { x1: x(i), x2: x(i), y1: y(c.high), y2: y(c.low), stroke: color, "stroke-width": 1 }, svg);
+        const top = y(Math.max(c.open, c.close)), height = Math.max(1, Math.abs(y(c.open) - y(c.close)));
+        el("rect", { x: x(i) - body / 2, y: top, width: body, height, fill: color, rx: 1,
+          opacity: i === data.length - 1 ? 0.6 : 1 }, svg);
+      });
+
+      // Price lines (positions, orders) and the live price tag, labelled on the right axis
+      const last = data[data.length - 1].close;
+      const tags = lines.concat([{ price: last, color: "var(--text)", label: "Now", live: true }]);
+      // Lines sit at their true price; labels are nudged apart so close prices stay readable
+      const labelled = tags.map(l => ({ ...l, ly: y(l.price) })).sort((a, b) => a.ly - b.ly);
+      for (let i = 1; i < labelled.length; i++) {
+        if (labelled[i].ly - labelled[i - 1].ly < 19) labelled[i].ly = labelled[i - 1].ly + 19;
+      }
+      const overflow = labelled.length ? labelled[labelled.length - 1].ly - (inner.y + inner.h + 6) : 0;
+      if (overflow > 0) labelled.forEach(l => { l.ly -= overflow; });
+      labelled.forEach(l => {
+        el("line", { x1: inner.x, x2: inner.x + inner.w, y1: y(l.price), y2: y(l.price), stroke: l.color,
+          "stroke-width": 1, "stroke-dasharray": l.dashed ? "4 4" : l.live ? "1 3" : "none", opacity: 0.9 }, svg);
+        const g = el("g", {}, svg);
+        el("rect", { x: inner.x + inner.w + 2, y: l.ly - 9, width: 86, height: 18, rx: 4,
+          fill: l.live ? "var(--text)" : "var(--raised)", stroke: l.color }, g);
+        const t = el("text", { x: inner.x + inner.w + 7, y: l.ly + 4, "font-size": 11, "font-weight": 700,
+          fill: l.live ? "var(--bg)" : l.color }, g);
+        t.textContent = `${l.label} ${fmt(l.price)}`;
+      });
+
+      const zone = el("rect", { x: inner.x, y: inner.y, width: inner.w, height: inner.h, fill: "transparent" }, svg);
+      const cross = el("line", { class: "crosshair", y1: inner.y, y2: inner.y + inner.h, visibility: "hidden" }, svg);
+      zone.addEventListener("mousemove", event => {
+        const box = svg.getBoundingClientRect();
+        const px = (event.clientX - box.left) * (svg.viewBox.baseVal.width / box.width);
+        const i = Math.max(0, Math.min(data.length - 1, Math.floor((px - inner.x) / slot)));
+        const c = data[i];
+        cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
+        const row = (k, v) => `<div class="t-row"><span>${k}</span><span>${fmt(v)}</span></div>`;
+        showTooltip(event, `<div class="t-head">${timeLabel(c.time, true)}${i === data.length - 1 ? ", forming" : ""}</div>
+          ${row("Open", c.open)}${row("High", c.high)}${row("Low", c.low)}${row("Close", c.close)}`);
+      });
+      zone.addEventListener("mouseleave", () => { cross.setAttribute("visibility", "hidden"); hideTooltip(); });
+    });
+  }
+
+  window.Charts = { line, bars, candles };
 })();

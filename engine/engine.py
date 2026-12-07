@@ -198,6 +198,7 @@ class TradingEngine:
                 "strategy": self.strategy.info(),
                 "symbol": self.symbol,
                 "timeframe": self.timeframe,
+                "pip_size": self.pip_size,
                 "volume": self.volume,
                 "ai_enabled": self.ai_enabled,
                 "min_score": self.min_score,

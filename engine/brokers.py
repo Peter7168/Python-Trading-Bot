@@ -84,7 +84,7 @@ class PaperBroker:
     name = "paper"
     label = "Paper trading"
 
-    def __init__(self, start_price=150.0, seconds_per_candle=6, tick_seconds=0.25, volatility=0.00035,
+    def __init__(self, start_price=150.0, seconds_per_candle=6, tick_seconds=0.25, volatility=0.00022,
                  balance=10_000.0, contract_size=1_000, history=300, timeframe="M30", seed=None):
         self.random = random.Random(seed)
         self.start_price, self.volatility = start_price, volatility
@@ -122,7 +122,7 @@ class PaperBroker:
 
     def _tick(self, market):
         if self.random.random() < 0.01:
-            market.drift = self.random.gauss(0, self.volatility * 0.4)
+            market.drift = self.random.gauss(0, self.volatility * 0.06)
         market.price *= math.exp(market.drift + self.random.gauss(0, self.volatility))
         candle = market.candles[-1]
         candle["close"] = market.price

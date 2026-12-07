@@ -70,6 +70,7 @@
     $("loss-limit").value = d.daily_loss_limit_pct;
     $("ai-enabled").checked = d.ai_enabled;
     $("min-score").value = d.ai_min_score;
+    restoreSetup();
     updateThreshold();
     updateBrokerHint();
 
@@ -78,6 +79,32 @@
     $("model-note").innerHTML = info.source === "default" || !report
       ? "The scorer is using its starting weights. Train it on your own history with <code>python -m ai.train</code>."
       : `Trained on ${escapeHtml(info.source)}: ${report.trades.toLocaleString()} past trades, hold-out AUC ${report.test_auc.toFixed(2)}.`;
+  }
+
+  const SAVED_KEY = "trading-desk-setup";
+  function saveSetup() {
+    try {
+      localStorage.setItem(SAVED_KEY, JSON.stringify({
+        strategy: new FormData($("setup")).get("strategy"),
+        broker: document.querySelector("input[name=broker]:checked").value,
+        symbol: $("symbol").value, timeframe: $("timeframe").value, volume: $("volume").value,
+        trailing: $("trailing").value, maxPositions: $("max-positions").value, lossLimit: $("loss-limit").value,
+        aiEnabled: $("ai-enabled").checked, minScore: $("min-score").value,
+      }));
+    } catch (_) { /* storage unavailable: nothing to remember */ }
+  }
+  function restoreSetup() {
+    let saved;
+    try { saved = JSON.parse(localStorage.getItem(SAVED_KEY) || "null"); } catch (_) { saved = null; }
+    if (!saved) return;
+    const radio = (name, value) => { const r = document.querySelector(`input[name=${name}][value="${value}"]`); if (r) r.checked = true; };
+    radio("strategy", saved.strategy);
+    radio("broker", saved.broker);
+    const set = (id, value) => { if (value !== undefined && value !== null && value !== "") $(id).value = value; };
+    set("symbol", saved.symbol); set("timeframe", saved.timeframe); set("volume", saved.volume);
+    set("trailing", saved.trailing); set("max-positions", saved.maxPositions); set("loss-limit", saved.lossLimit);
+    set("min-score", saved.minScore);
+    if (typeof saved.aiEnabled === "boolean") $("ai-enabled").checked = saved.aiEnabled;
   }
 
   function updateThreshold() {
@@ -128,6 +155,7 @@
       if (state.status.running) {
         renderStatus(await api("/api/bot/stop", { method: "POST" }));
       } else {
+        saveSetup();
         const form = new FormData($("setup"));
         renderStatus(await api("/api/bot/start", { method: "POST", body: {
           strategy: form.get("strategy"),
@@ -177,7 +205,9 @@
     if (status.error && running) $("start-error").textContent = status.error;
 
     renderFeed(status.signals || []);
+    renderMarket(status);
     renderPositions(status.positions || []);
+    renderClosed(status.closed_trades || []);
     renderLog(status.events || []);
   }
 
@@ -242,6 +272,37 @@
       <td class="num">${p.volume}</td><td class="num">${price(p.open)}</td>
       <td class="num">${price(p.sl)}</td><td class="num">${price(p.tp)}</td>
       <td class="num ${tone(p.profit)}">${money(p.profit, true)}</td></tr>`).join("");
+  }
+
+  function renderMarket(status) {
+    const candles = status.candles || [];
+    $("price-legend").hidden = !candles.length;
+    if (!candles.length) return;
+    const lastClose = candles[candles.length - 1].close;
+    const digits = Math.min(6, Math.max(0, Math.round(-Math.log10(status.pip_size || 0.01)) + 1));
+    const first = candles[0].close;
+    const change = (lastClose / first - 1) * 100;
+    $("market-sub").innerHTML = `${escapeHtml(status.symbol)} ${status.timeframe}, last ${lastClose.toFixed(digits)}
+      <span class="${tone(change)}">${pct(change, true).replace("%", "")}%</span> over ${candles.length} candles`;
+    const lines = [];
+    (status.positions || []).forEach(p => {
+      lines.push({ price: p.open, color: "var(--select)", label: p.direction === "BUY" ? "Buy" : "Sell" });
+      lines.push({ price: p.sl, color: "var(--loss)", label: "SL" });
+      lines.push({ price: p.tp, color: "var(--gain)", label: "TP" });
+    });
+    (status.pending || []).forEach(o => lines.push({ price: o.entry, color: "var(--select)", label: "Order", dashed: true }));
+    Charts.candles($("price-chart"), { candles, lines, digits });
+  }
+
+  function renderClosed(trades) {
+    $("closed-empty").hidden = trades.length > 0;
+    const total = trades.reduce((sum, t) => sum + t.profit, 0);
+    $("realized").innerHTML = trades.length ? `Realized <span class="${tone(total)}">${money(total, true)}</span>` : "";
+    $("closed").querySelector("tbody").innerHTML = trades.map(t => `<tr>
+      <td>#${t.ticket}</td>
+      <td class="${t.direction === "BUY" ? "gain" : "loss"}">${t.direction === "BUY" ? "Buy" : "Sell"}</td>
+      <td class="num">${price(t.open)}</td><td class="num">${price(t.close)}</td><td>${escapeHtml(t.reason)}</td>
+      <td class="num ${tone(t.profit)}">${money(t.profit, true)}</td></tr>`).join("");
   }
 
   function renderLog(events) {

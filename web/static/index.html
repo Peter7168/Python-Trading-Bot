@@ -93,6 +93,18 @@
           <div><dt>Skipped by AI</dt><dd id="acc-skipped">0</dd></div>
         </dl>
 
+        <section class="panel" aria-labelledby="market-title">
+          <div class="panel-head">
+            <h2 id="market-title">Market</h2>
+            <p class="sub" id="market-sub">Start the bot to see live prices with your positions and orders.</p>
+          </div>
+          <div class="chart" id="price-chart"></div>
+          <div class="chart-legend" id="price-legend" hidden>
+            <span><i class="entry"></i>Entry</span><span><i class="stop"></i>Stop loss</span>
+            <span><i class="target"></i>Take profit</span><span><i class="pending"></i>Pending order</span>
+          </div>
+        </section>
+
         <section class="panel feed-panel" aria-labelledby="feed-title">
           <div class="panel-head">
             <h2 id="feed-title">Signals</h2>
@@ -116,6 +128,17 @@
               </table>
             </div>
             <p class="empty-line" id="positions-empty">No open positions.</p>
+            <div class="panel-head closed-head">
+              <h2>Closed trades</h2>
+              <p class="sub" id="realized"></p>
+            </div>
+            <div class="table-wrap">
+              <table class="data" id="closed">
+                <thead><tr><th>Ticket</th><th>Side</th><th class="num">Open</th><th class="num">Close</th><th>Exit</th><th class="num">P&amp;L</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <p class="empty-line" id="closed-empty">Closed trades will appear here.</p>
           </section>
           <section class="panel" aria-labelledby="log-title">
             <div class="panel-head"><h2 id="log-title">Activity</h2></div>
