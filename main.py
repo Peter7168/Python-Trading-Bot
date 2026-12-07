@@ -1,94 +1,65 @@
-import json
-import os
-import mt5_interface
-import strategy
+"""Run the trading bot from the command line (use dashboard.py for the web interface).
+
+    python main.py                         # strategy and symbol from settings.json, MetaTrader 5
+    python main.py --strategy rsi_reversion
+    python main.py --paper                 # simulated prices, no MT5 needed
+    python main.py --no-ai                 # take every signal without AI scoring
+"""
+import argparse
 import time
 
+import config
+from ai import load_scorer
+from engine import TradingEngine, MT5Broker, PaperBroker
+from strategies import STRATEGIES, get_strategy
 
-REQUIRED_SETTINGS = ["symbols", "timeframe", "pip_size"]
-
-
-# Function to import settings from settings.json
-def get_project_settings(importFilepath):
-    # Test the filepath to sure it exists
-    if not os.path.exists(importFilepath):
-        raise FileNotFoundError(f"Settings file not found: {importFilepath}")
-    with open(importFilepath, "r") as f:
-        project_settings = json.load(f)
-    validate_settings(project_settings)
-    return project_settings
+# Kept so older imports of main.get_project_settings / main.get_credentials keep working
+get_project_settings = config.get_project_settings
+get_credentials = config.get_credentials
 
 
-# Function to check settings contain everything the bot needs
-def validate_settings(project_settings):
-    missing = [key for key in REQUIRED_SETTINGS if key not in project_settings]
-    if missing:
-        raise ValueError(f"settings.json is missing: {', '.join(missing)}")
-    if not isinstance(project_settings["symbols"], list) or not project_settings["symbols"]:
-        raise ValueError("settings.json 'symbols' must be a non-empty list")
-    if project_settings["pip_size"] <= 0:
-        raise ValueError("settings.json 'pip_size' must be greater than 0")
+def build_engine(settings, strategy_key=None, paper=False, ai_enabled=None, symbol=None):
+    symbol = symbol or settings["symbols"][0]
+    broker = (PaperBroker(timeframe=settings["timeframe"]) if paper
+              else MT5Broker.from_environment(settings))
+    return TradingEngine(
+        broker=broker,
+        strategy=get_strategy(strategy_key or settings["strategy"]),
+        scorer=load_scorer(),
+        symbol=symbol,
+        timeframe=settings["timeframe"],
+        pip_size=settings["pip_size"],
+        volume=settings["volume"],
+        ai_enabled=settings["ai_enabled"] if ai_enabled is None else ai_enabled,
+        min_score=settings["ai_min_score"],
+        trailing_stop_pips=settings["trailing_stop_pips"],
+    )
 
 
-# Function to get MT5 login details. Environment variables take priority over settings.json so that
-# credentials never need to be committed to the repository.
-def get_credentials(project_settings):
-    return {
-        "username": os.environ.get("MT5_LOGIN") or project_settings.get("username", ""),
-        "password": os.environ.get("MT5_PASSWORD") or project_settings.get("password", ""),
-        "server": os.environ.get("MT5_SERVER") or project_settings.get("server", ""),
-        "path": os.environ.get("MT5_PATH") or project_settings.get("mt5Pathway", ""),
-    }
+def main():
+    parser = argparse.ArgumentParser(description="MT5 trading bot")
+    parser.add_argument("--strategy", choices=list(STRATEGIES))
+    parser.add_argument("--symbol")
+    parser.add_argument("--paper", action="store_true", help="Trade simulated prices instead of MT5")
+    parser.add_argument("--no-ai", action="store_true", help="Take every signal without AI scoring")
+    args = parser.parse_args()
+
+    settings = config.get_project_settings()
+    engine = build_engine(settings, args.strategy, args.paper, False if args.no_ai else None, args.symbol)
+    engine.start()
+    shown = 0
+    try:
+        while engine.running:
+            events = list(engine.events)
+            for event in reversed(events[:len(events) - shown] if len(events) > shown else []):
+                print(f"{event['time']}  {event['kind']:<6}  {event['message']}")
+            shown = len(events)
+            time.sleep(1)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        engine.stop()
 
 
-# Main function
 if __name__ == '__main__':
-    # Set up the import filepath
-    import_filepath = "settings.json"
-    # Import project settings
-    project_settings = get_project_settings(import_filepath)
-    # Start MT5
-    credentials = get_credentials(project_settings)
-    if not credentials["username"] or not credentials["password"]:
-        raise SystemExit("Set MT5_LOGIN and MT5_PASSWORD (see README) before starting the bot")
-    mt5_interface.start_mt5(username=credentials["username"], password=credentials["password"],
-                            server=credentials["server"], path=credentials["path"])
-    # Initialize symbols
-    mt5_interface.initialize_symbols(project_settings["symbols"])
-    # Select symbol to run strategy on
-    symbol_for_strategy = project_settings['symbols'][0]
-    # Set up a previous time variable
-    previous_time = 0
-    # Set up a current time variable
-    current_time = 0
-    # Start a while loop to poll MT5
-    while True:
-        # Retrieve the current candle data
-        candle_data = mt5_interface.query_historic_data(symbol=symbol_for_strategy,
-                                                        timeframe=project_settings['timeframe'], number_of_candles=1)
-        # Extract the time of the newest candle
-        current_time = candle_data[-1]['time']
-        # Compare against previous time
-        if current_time != previous_time:
-            # Notify user
-            print("New Candle")
-            # Update previous time
-            previous_time = current_time
-            # Retrieve previous orders
-            orders = mt5_interface.get_open_orders()
-            # Cancel orders
-            for order in orders:
-                mt5_interface.cancel_order(order)
-            # Start strategy one on selected symbol
-            strategy.strategy_one(symbol=symbol_for_strategy, timeframe=project_settings['timeframe'],
-                                  pip_size=project_settings['pip_size'],
-                                  volume=project_settings.get('volume', 0.1))
-        else:
-            # Get positions
-            positions = mt5_interface.get_open_positions()
-            # Pass positions to update_trailing_stop
-            for position in positions:
-                strategy.update_trailing_stop(position=position,
-                                              trailing_stop_pips=project_settings.get('trailing_stop_pips', 10),
-                                              pip_size=project_settings['pip_size'])
-        time.sleep(0.1)
+    main()

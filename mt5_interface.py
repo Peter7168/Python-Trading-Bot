@@ -68,25 +68,35 @@ def order_succeeded(order_result):
     return order_result is not None and order_result.retcode == MetaTrader5.TRADE_RETCODE_DONE
 
 
-# Function to place a trade on MT5
+# Function to place a trade on MT5. order_type is BUY_STOP, SELL_STOP (pending) or BUY, SELL (market)
 def place_order(order_type, symbol, volume, price, stop_loss, take_profit, comment):
-    # If order type SELL_STOP
-    if order_type == "SELL_STOP":
-        order_type = MetaTrader5.ORDER_TYPE_SELL_STOP
-    elif order_type == "BUY_STOP":
-        order_type = MetaTrader5.ORDER_TYPE_BUY_STOP
     # Round prices to the number of digits the symbol uses
     digits = get_symbol_digits(symbol)
+    if order_type in ("BUY", "SELL"):
+        # Market orders fill at the current ask (buy) or bid (sell)
+        tick = MetaTrader5.symbol_info_tick(symbol)
+        if tick is None:
+            raise RuntimeError(f"No price for {symbol}: {MetaTrader5.last_error()}")
+        price = tick.ask if order_type == "BUY" else tick.bid
+        action = MetaTrader5.TRADE_ACTION_DEAL
+        filling = MetaTrader5.ORDER_FILLING_IOC
+        mt5_type = MetaTrader5.ORDER_TYPE_BUY if order_type == "BUY" else MetaTrader5.ORDER_TYPE_SELL
+    elif order_type in ("BUY_STOP", "SELL_STOP"):
+        action = MetaTrader5.TRADE_ACTION_PENDING
+        filling = MetaTrader5.ORDER_FILLING_RETURN
+        mt5_type = MetaTrader5.ORDER_TYPE_BUY_STOP if order_type == "BUY_STOP" else MetaTrader5.ORDER_TYPE_SELL_STOP
+    else:
+        raise ValueError(f"Unknown order type: {order_type}")
     # Create the request
     request = {
-        "action": MetaTrader5.TRADE_ACTION_PENDING,
+        "action": action,
         "symbol": symbol,
         "volume": volume,
-        "type": order_type,
+        "type": mt5_type,
         "price": round(price, digits),
         "sl": round(stop_loss, digits),
         "tp": round(take_profit, digits),
-        "type_filling": MetaTrader5.ORDER_FILLING_RETURN,
+        "type_filling": filling,
         "type_time": MetaTrader5.ORDER_TIME_GTC,
         "comment": comment
     }
@@ -190,17 +200,29 @@ def query_historic_data(symbol, timeframe, number_of_candles):
     return rates
 
 
-# Function to retrieve all open orders from MT5
-def get_open_orders():
-    orders = MetaTrader5.orders_get()
+# Function to retrieve all open orders from MT5, optionally for one symbol
+def get_open_orders(symbol=None):
+    orders = MetaTrader5.orders_get(symbol=symbol) if symbol else MetaTrader5.orders_get()
     if orders is None:
         return []
     return [order.ticket for order in orders]
 
 
-# Function to retrieve all open positions
-def get_open_positions():
+# Function to retrieve all open positions, optionally for one symbol
+def get_open_positions(symbol=None):
     # Get position objects
-    positions = MetaTrader5.positions_get()
+    positions = MetaTrader5.positions_get(symbol=symbol) if symbol else MetaTrader5.positions_get()
     # Return position objects
     return positions if positions is not None else []
+
+# Function to get account balance and equity
+def get_account_info():
+    info = MetaTrader5.account_info()
+    if info is None:
+        return None
+    return {"balance": info.balance, "equity": info.equity, "profit": info.profit, "currency": info.currency}
+
+
+# Function to close the connection to MT5
+def shutdown():
+    MetaTrader5.shutdown()
