@@ -3,7 +3,6 @@ import os
 import mt5_interface
 import strategy
 import time
-import MetaTrader5
 
 
 # Function to import settings from settings.json
@@ -22,6 +21,17 @@ def get_project_settings(importFilepath):
         return ImportError
 
 
+# Function to get MT5 login details. Environment variables take priority over settings.json so that
+# credentials never need to be committed to the repository.
+def get_credentials(project_settings):
+    return {
+        "username": os.environ.get("MT5_LOGIN") or project_settings.get("username", ""),
+        "password": os.environ.get("MT5_PASSWORD") or project_settings.get("password", ""),
+        "server": os.environ.get("MT5_SERVER") or project_settings.get("server", ""),
+        "path": os.environ.get("MT5_PATH") or project_settings.get("mt5Pathway", ""),
+    }
+
+
 # Main function
 if __name__ == '__main__':
     # Set up the import filepath
@@ -29,9 +39,9 @@ if __name__ == '__main__':
     # Import project settings
     project_settings = get_project_settings(import_filepath)
     # Start MT5
-    if not MetaTrader5.initialize(login=374830239, server="MetaQuotes-Demo",password="hHF9#bf@"):
-         print("initialize() failed, error code =",MetaTrader5.last_error())
-         quit()
+    credentials = get_credentials(project_settings)
+    mt5_interface.start_mt5(username=credentials["username"], password=credentials["password"],
+                            server=credentials["server"], path=credentials["path"])
     # Initialize symbols
     mt5_interface.initialize_symbols(project_settings["symbols"])
     # Select symbol to run strategy on
@@ -69,4 +79,3 @@ if __name__ == '__main__':
                 strategy.update_trailing_stop(order=position, trailing_stop_pips=10,
                                               pip_size=project_settings['pip_size'])
         time.sleep(0.1)
-

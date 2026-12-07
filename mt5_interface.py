@@ -9,8 +9,13 @@ def start_mt5(username, password, server, path):
     trading_server = str(server) # Server must be a string
     filepath = str(path) # Filepath must be a string
 
+    # Only pass a path if a real one was given, otherwise let MT5 find the installed terminal
+    init_args = {"login": uname, "password": pword, "server": trading_server}
+    if filepath and filepath != "path to mt5.exe":
+        init_args["path"] = filepath
+
     # Attempt to start MT5
-    if MetaTrader5.initialize(login=uname, password=pword, server=trading_server, path=filepath):
+    if MetaTrader5.initialize(**init_args):
         print("Trading Bot Starting")
         # Login to MT5
         if MetaTrader5.login(login=uname, password=pword, server=trading_server):
