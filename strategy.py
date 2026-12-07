@@ -3,7 +3,7 @@ import pandas
 import numpy
 
 
-def strategy_one(symbol, timeframe, pip_size):
+def strategy_one(symbol, timeframe, pip_size, volume=0.1):
     # Retrieve the required data from get_and_transform_mt5_data
     data_df = get_and_transform_mt5_data(symbol=symbol, timeframe=timeframe, number_of_candles=2, pip_size=pip_size)
     print(data_df)
@@ -11,7 +11,8 @@ def strategy_one(symbol, timeframe, pip_size):
     decision = make_decision(data_df)
     print(decision)
     # Pass the decision and dataframe to create_new_order
-    create_new_order(decision_outcome=decision, candle_dataframe=data_df, pip_size=pip_size, symbol=symbol)
+    create_new_order(decision_outcome=decision, candle_dataframe=data_df, pip_size=pip_size, symbol=symbol,
+                     volume=volume)
     return "Completed"
 
 
@@ -37,23 +38,22 @@ def get_and_transform_mt5_data(symbol, timeframe, number_of_candles, pip_size):
 
 # Function to make decisions based on presented dataframe
 def make_decision(candle_dataframe):
-    # Test if they are both the same
-    if(candle_dataframe.iloc[0]['RedOrGreen'] != candle_dataframe.iloc[1]['RedOrGreen']):
+    first_colour = candle_dataframe.iloc[0]['RedOrGreen']
+    second_colour = candle_dataframe.iloc[1]['RedOrGreen']
+    # Only trade when both candles are the same colour
+    if first_colour != second_colour:
         return "DoNothing"
-    # Test if both are Green
-    elif(candle_dataframe.iloc[0]['RedOrGreen'] == "Green" and candle_dataframe.iloc[0]['RedOrGreen'] == "Green"):
+    if first_colour == "Green":
         return "Green"
-    # Test if both are Red
-    elif (candle_dataframe.iloc[0]['RedOrGreen'] == "Red" and candle_dataframe.iloc[0]['RedOrGreen'] == "Red"):
+    if first_colour == "Red":
         return "Red"
     # Default outcome in case of unforseen error
-    else:
-        return "DoNothing"
+    return "DoNothing"
 
 
 # Function to create a new order based upon previous analysis
-def create_new_order(decision_outcome, candle_dataframe, pip_size, symbol):
-    # Extract the first row of the dataframe
+def create_new_order(decision_outcome, candle_dataframe, pip_size, symbol, volume=0.1):
+    # Use the most recent completed candle
     first_row = candle_dataframe.iloc[1]
     # Do nothing if outcome is "DoNothing
     if decision_outcome == "DoNothing":
@@ -64,61 +64,52 @@ def create_new_order(decision_outcome, candle_dataframe, pip_size, symbol):
         # Calculate the order buy_stop (trade_high of previous candle)
         buy_stop = first_row['trade_high']
         # Calculate the order take_profit (2 times the pip distance, added to the buy_stop)
-        num_pips = first_row["pip_distance"] * 2 * pip_size # Convert pip_distance back into pips
+        num_pips = first_row["pip_distance"] * 2 * pip_size  # Convert pip_distance back into price
         take_profit = buy_stop + num_pips
         # Add in an order comment
         comment = "Green Order"
         # Send order to place_order function in mt5_interface.py
-        mt5_interface.place_order("BUY_STOP", symbol, 0.1, buy_stop, stop_loss, take_profit, comment)
+        mt5_interface.place_order("BUY_STOP", symbol, volume, buy_stop, stop_loss, take_profit, comment)
         return
     elif decision_outcome == "Red":
         # Calculate the order stop_loss (trade_high of previous candle)
         stop_loss = first_row['trade_high']
-        # Calculate the order buy_stop (trade_low of previous candle)
-        buy_stop = first_row['trade_low']
-        # Calculate the order take_profit (2 times the pip distance, subtracted from the buy_stop)
-        num_pips = first_row["pip_distance"] * 2 * pip_size  # Convert pip_distance back into pips
-        take_profit = buy_stop - num_pips
+        # Calculate the order sell_stop (trade_low of previous candle)
+        sell_stop = first_row['trade_low']
+        # Calculate the order take_profit (2 times the pip distance, subtracted from the sell_stop)
+        num_pips = first_row["pip_distance"] * 2 * pip_size  # Convert pip_distance back into price
+        take_profit = sell_stop - num_pips
         # Add in an order comment
         comment = "Red Order"
         # Send order to place_order function in mt5_interface.py
-        mt5_interface.place_order("SELL_STOP", symbol, 0.1, buy_stop, stop_loss, take_profit, comment)
+        mt5_interface.place_order("SELL_STOP", symbol, volume, sell_stop, stop_loss, take_profit, comment)
         return
 
 
 # Function to update trailing stop if needed
-def update_trailing_stop(order, trailing_stop_pips, pip_size):
-    # Convert trailing_stop_pips into pips
-    trailing_stop_pips = trailing_stop_pips * pip_size
-    # Determine if Red or Green
-    # A Green Position will have a take_profit > stop_loss
-    if order[12] > order[11]:
-        # If Green, new_stop_loss = current_price - trailing_stop_pips
-        new_stop_loss = order[13] - trailing_stop_pips
-        # Test to see if new_stop_loss > current_stop_loss
-        if new_stop_loss > order[11]:
-            print("Update Stop Loss")
-            # Create updated values for order
-            order_number = order[0]
-            symbol = order[16]
-            # New take_profit will be the difference between new_stop_loss and old_stop_loss added to take profit
-            new_take_profit = order[12] + new_stop_loss - order[11]
-            print(new_take_profit)
-            # Send order to modify_position
-            mt5_interface.modify_position(order_number=order_number, symbol=symbol, new_stop_loss=new_stop_loss,
-                                          new_take_profit=new_take_profit)
-    elif order[12] < order[11]:
-        # If Red, new_stop_loss = current_price + trailing_stop_pips
-        new_stop_loss = order[13] + trailing_stop_pips
-        # Test to see if new_stop_loss < current_stop_loss
-        if new_stop_loss < order[11]:
-            print("Update Stop Loss")
-            # Create updated values for order
-            order_number = order[0]
-            symbol = order[16]
-            # New take_profit will be the difference between new_stop_loss and old_stop_loss subtracted from old take_profit
-            new_take_profit = order[12] - new_stop_loss + order[11]
-            print(new_take_profit)
-            # Send order to modify_position
-            mt5_interface.modify_position(order_number=order_number, symbol=symbol, new_stop_loss=new_stop_loss,
-                                          new_take_profit=new_take_profit)
+def update_trailing_stop(position, trailing_stop_pips, pip_size):
+    # Convert trailing_stop_pips into a price distance
+    trailing_distance = trailing_stop_pips * pip_size
+    current_stop_loss = position.sl
+    current_take_profit = position.tp
+    current_price = position.price_current
+    # Positions without a stop loss or take profit are not managed by this strategy
+    if current_stop_loss == 0 or current_take_profit == 0:
+        return
+    if position.type == mt5_interface.POSITION_TYPE_BUY:
+        # Long position: stop loss trails below the current price and only moves up
+        new_stop_loss = current_price - trailing_distance
+        if new_stop_loss <= current_stop_loss:
+            return
+    elif position.type == mt5_interface.POSITION_TYPE_SELL:
+        # Short position: stop loss trails above the current price and only moves down
+        new_stop_loss = current_price + trailing_distance
+        if new_stop_loss >= current_stop_loss:
+            return
+    else:
+        return
+    # Move the take profit by the same amount as the stop loss
+    new_take_profit = current_take_profit + (new_stop_loss - current_stop_loss)
+    print(f"Update Stop Loss for {position.symbol}: {current_stop_loss} -> {new_stop_loss}")
+    mt5_interface.modify_position(order_number=position.ticket, symbol=position.symbol,
+                                  new_stop_loss=new_stop_loss, new_take_profit=new_take_profit)

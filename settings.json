@@ -3,7 +3,11 @@
     "password": "",
     "server": "MetaQuotes-Demo",
     "mt5Pathway": "path to mt5.exe",
-    "symbols": ["USDJPY.a"],
+    "symbols": [
+        "USDJPY.a"
+    ],
     "timeframe": "M30",
-    "pip_size": 0.01
+    "pip_size": 0.01,
+    "volume": 0.1,
+    "trailing_stop_pips": 10
 }

@@ -1,5 +1,8 @@
 import MetaTrader5
 
+POSITION_TYPE_BUY = MetaTrader5.POSITION_TYPE_BUY
+POSITION_TYPE_SELL = MetaTrader5.POSITION_TYPE_SELL
+
 
 # Function to start Meta Trader 5 (MT5)
 def start_mt5(username, password, server, path):
@@ -190,10 +193,9 @@ def query_historic_data(symbol, timeframe, number_of_candles):
 # Function to retrieve all open orders from MT5
 def get_open_orders():
     orders = MetaTrader5.orders_get()
-    order_array = []
-    for order in orders:
-        order_array.append(order[0])
-    return order_array
+    if orders is None:
+        return []
+    return [order.ticket for order in orders]
 
 
 # Function to retrieve all open positions
@@ -201,4 +203,4 @@ def get_open_positions():
     # Get position objects
     positions = MetaTrader5.positions_get()
     # Return position objects
-    return positions
+    return positions if positions is not None else []

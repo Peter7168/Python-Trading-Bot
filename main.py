@@ -81,12 +81,14 @@ if __name__ == '__main__':
                 mt5_interface.cancel_order(order)
             # Start strategy one on selected symbol
             strategy.strategy_one(symbol=symbol_for_strategy, timeframe=project_settings['timeframe'],
-                                  pip_size=project_settings['pip_size'])
+                                  pip_size=project_settings['pip_size'],
+                                  volume=project_settings.get('volume', 0.1))
         else:
             # Get positions
             positions = mt5_interface.get_open_positions()
             # Pass positions to update_trailing_stop
             for position in positions:
-                strategy.update_trailing_stop(order=position, trailing_stop_pips=10,
+                strategy.update_trailing_stop(position=position,
+                                              trailing_stop_pips=project_settings.get('trailing_stop_pips', 10),
                                               pip_size=project_settings['pip_size'])
         time.sleep(0.1)
