@@ -202,6 +202,10 @@ input[type="range"] { width: 100%; accent-color: var(--score); }
 .signal.skipped .score-num { color: var(--muted); }
 .signal.skipped .score-fill { background: #7d6a43; }
 .signal.skipped .verdict { color: var(--muted); }
+.signal.blocked .score-num { color: var(--muted); }
+.signal.blocked .score-fill { background: #7d6a43; }
+.signal.blocked .verdict { color: var(--loss); }
+.signal-text .note { display: block; color: var(--loss); }
 .signal.no-ai .score-num { font-size: 15px; color: var(--muted); }
 
 .why { margin: 0 4px 14px 74px; }

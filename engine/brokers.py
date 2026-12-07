@@ -58,6 +58,13 @@ class MT5Broker:
     def get_positions(self, symbol=None):
         return list(self._mt5.get_open_positions(symbol))
 
+    def get_pending(self, symbol=None):
+        import MetaTrader5
+        orders = MetaTrader5.orders_get(symbol=symbol) if symbol else MetaTrader5.orders_get()
+        return [{"ticket": o.ticket, "direction": "BUY" if o.type in (MetaTrader5.ORDER_TYPE_BUY_STOP,
+                 getattr(MetaTrader5, "ORDER_TYPE_BUY_LIMIT", -1)) else "SELL",
+                 "entry": o.price_open, "sl": o.sl, "tp": o.tp} for o in orders or []]
+
     def modify_position(self, position, stop_loss, take_profit):
         return self._mt5.modify_position(position.ticket, position.symbol, stop_loss, take_profit)
 
@@ -194,6 +201,11 @@ class PaperBroker:
 
     def get_positions(self, symbol=None):
         return [p for p in self.positions.values() if symbol is None or p.symbol == symbol]
+
+    def get_pending(self, symbol=None):
+        return [{"ticket": t, "direction": o["signal"].direction, "entry": float(o["signal"].entry),
+                 "sl": float(o["signal"].stop_loss), "tp": float(o["signal"].take_profit)}
+                for t, o in self.pending.items() if symbol is None or o["symbol"] == symbol]
 
     def modify_position(self, position, stop_loss, take_profit):
         position.sl, position.tp = stop_loss, take_profit

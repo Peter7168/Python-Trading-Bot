@@ -50,6 +50,15 @@
           </div>
         </fieldset>
 
+        <fieldset>
+          <legend>Risk limits</legend>
+          <div class="fields">
+            <label class="field"><span>Max open positions</span><input id="max-positions" type="number" min="0" step="1" required></label>
+            <label class="field"><span>Daily loss limit (%)</span><input id="loss-limit" type="number" min="0" max="100" step="0.5" required></label>
+          </div>
+          <p class="hint">New trades stop when either limit is hit. Set 0 to turn a limit off.</p>
+        </fieldset>
+
         <fieldset class="ai-settings">
           <legend>AI filter</legend>
           <label class="switch">

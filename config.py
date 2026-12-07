@@ -11,6 +11,8 @@ DEFAULTS = {
     "trailing_stop_pips": 10,
     "ai_enabled": True,
     "ai_min_score": 55,
+    "max_open_positions": 3,
+    "daily_loss_limit_pct": 3.0,
 }
 
 

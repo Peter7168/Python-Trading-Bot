@@ -33,6 +33,8 @@ def build_engine(settings, strategy_key=None, paper=False, ai_enabled=None, symb
         ai_enabled=settings["ai_enabled"] if ai_enabled is None else ai_enabled,
         min_score=settings["ai_min_score"],
         trailing_stop_pips=settings["trailing_stop_pips"],
+        max_open_positions=settings["max_open_positions"],
+        daily_loss_limit_pct=settings["daily_loss_limit_pct"],
     )
 
 

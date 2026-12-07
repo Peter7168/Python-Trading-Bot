@@ -55,6 +55,7 @@ python main.py --no-ai                  # take every signal
 1. When a candle closes, the selected strategy looks at the **completed** candles and may propose a trade (direction, entry, stop loss, take profit).
 2. The AI scorer turns the market context and the proposed trade into features and estimates the chance of hitting the target before the stop.
 3. If the score is at or above `ai_min_score`, the order is sent. Otherwise it's logged as skipped.
+   Approved trades are also blocked if the open-position limit or the daily loss limit has been hit.
 4. Stop orders that haven't filled are cancelled at the next candle. Open positions get a trailing stop.
 
 ## Strategies
@@ -107,6 +108,8 @@ Training prints hold-out accuracy, AUC, and the win rate of trades the model wou
 | `trailing_stop_pips` | `10` | Trailing stop distance |
 | `ai_enabled` | `true` | Score signals before trading |
 | `ai_min_score` | `55` | Minimum AI score to take a trade |
+| `max_open_positions` | `3` | No new trades while this many positions are open (0 = no limit) |
+| `daily_loss_limit_pct` | `3.0` | No new trades once equity is this % below where it started the UTC day (0 = off) |
 
 Leave `username` and `password` empty and use the environment variables above.
 

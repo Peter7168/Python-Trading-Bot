@@ -1,6 +1,7 @@
 /* Trading Desk front end: strategy picker and bot controls, live AI-scored signals, performance views. */
 (function () {
   const $ = id => document.getElementById(id);
+  const VERDICTS = { taken: "Taken", skipped: "Skipped", blocked: "Blocked" };
   const STRATEGY_COLORS = ["#93abff", "#5fc9d8", "#c99bf2", "#f0a6c8", "#e7ebf3", "#9fd17a"];
   const state = {
     config: null,
@@ -65,6 +66,8 @@
     $("symbol").value = d.symbols[0];
     $("volume").value = d.volume;
     $("trailing").value = d.trailing_stop_pips;
+    $("max-positions").value = d.max_open_positions;
+    $("loss-limit").value = d.daily_loss_limit_pct;
     $("ai-enabled").checked = d.ai_enabled;
     $("min-score").value = d.ai_min_score;
     updateThreshold();
@@ -133,6 +136,8 @@
           timeframe: $("timeframe").value,
           volume: Number($("volume").value),
           trailing_stop_pips: Number($("trailing").value),
+          max_open_positions: Number($("max-positions").value),
+          daily_loss_limit_pct: Number($("loss-limit").value),
           ai_enabled: $("ai-enabled").checked,
           min_score: Number($("min-score").value),
         } }));
@@ -197,8 +202,8 @@
             <div class="score-fill" style="width:${ai.score}%"></div>
             <div class="score-notch" style="left:${ai.threshold}%"></div>
           </div>
-          <div class="score-label"><span class="verdict">${record.decision === "taken" ? "Taken" : "Skipped"}</span><span>min ${ai.threshold}</span></div>
-        </div>` : `<div class="score"><div class="score-num">No AI</div><div class="score-label"><span class="verdict">Taken</span></div></div>`;
+          <div class="score-label"><span class="verdict">${VERDICTS[record.decision]}</span><span>min ${ai.threshold}</span></div>
+        </div>` : `<div class="score"><div class="score-num">No AI</div><div class="score-label"><span class="verdict">${VERDICTS[record.decision]}</span></div></div>`;
       const maxImpact = ai ? Math.max(0.01, ...ai.contributions.map(c => Math.abs(c.impact))) : 1;
       const why = ai ? `
         <details class="why" data-id="${escapeHtml(id)}" ${state.openWhy.has(id) ? "open" : ""}>
@@ -219,6 +224,7 @@
           <div class="signal-text">
             <strong>${kind}</strong>
             <span>${escapeHtml(s.reason)}. Stop ${price(s.stop_loss)}, target ${price(s.take_profit)}, ${rr}R. <time datetime="${record.time}">${clock(record.time)}</time></span>
+            ${record.note ? `<span class="note">Not placed: ${escapeHtml(record.note)}.</span>` : ""}
           </div>
           ${scoreBlock}
         </div>${why}</li>`;

@@ -74,7 +74,7 @@ def create_app(settings_path=config.SETTINGS_PATH, paper_broker_factory=None):
             "periods": list(PERIODS),
             "defaults": {key: current[key] for key in
                          ["strategy", "symbols", "timeframe", "pip_size", "volume", "trailing_stop_pips",
-                          "ai_enabled", "ai_min_score"]},
+                          "ai_enabled", "ai_min_score", "max_open_positions", "daily_loss_limit_pct"]},
             "mt5": {"package_installed": mt5_package_available(),
                     "credentials_set": bool(credentials["username"] and credentials["password"]),
                     "server": credentials["server"]},
@@ -114,7 +114,9 @@ def create_app(settings_path=config.SETTINGS_PATH, paper_broker_factory=None):
                 volume=number(body, "volume", current["volume"], 0.01, 100),
                 ai_enabled=bool(body.get("ai_enabled", current["ai_enabled"])),
                 min_score=number(body, "min_score", current["ai_min_score"], 0, 100),
-                trailing_stop_pips=number(body, "trailing_stop_pips", current["trailing_stop_pips"], 0, 10_000))
+                trailing_stop_pips=number(body, "trailing_stop_pips", current["trailing_stop_pips"], 0, 10_000),
+                max_open_positions=number(body, "max_open_positions", current["max_open_positions"], 0, 100),
+                daily_loss_limit_pct=number(body, "daily_loss_limit_pct", current["daily_loss_limit_pct"], 0, 100))
             try:
                 engine.start()
             except Exception as exc:
