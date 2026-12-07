@@ -55,8 +55,8 @@ if __name__ == '__main__':
         # Retrieve the current candle data
         candle_data = mt5_interface.query_historic_data(symbol=symbol_for_strategy,
                                                         timeframe=project_settings['timeframe'], number_of_candles=1)
-        # Extract the timedata
-        current_time = candle_data[0][0]
+        # Extract the time of the newest candle
+        current_time = candle_data[-1]['time']
         # Compare against previous time
         if current_time != previous_time:
             # Notify user

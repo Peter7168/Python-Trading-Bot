@@ -169,8 +169,12 @@ def set_query_timeframe(timeframe):
 def query_historic_data(symbol, timeframe, number_of_candles):
     # Convert the timeframe into an MT5 friendly format
     mt5_timeframe = set_query_timeframe(timeframe)
-    # Retrieve data from MT5
-    rates = MetaTrader5.copy_rates_from_pos("GBPUSD", mt5_timeframe, 0, 10)
+    if mt5_timeframe is None:
+        raise ValueError(f"Unsupported timeframe: {timeframe}")
+    # Retrieve data from MT5 (oldest candle first, newest candle last)
+    rates = MetaTrader5.copy_rates_from_pos(symbol, mt5_timeframe, 0, number_of_candles)
+    if rates is None or len(rates) == 0:
+        raise RuntimeError(f"No candle data for {symbol}: {MetaTrader5.last_error()}")
     return rates
 
 
